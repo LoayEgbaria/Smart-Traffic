@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+sumo_files/_routes_*.rou.xml
+sumo_files/*.net.xml
+outputs/models/*.zip
+outputs/logs/*
+outputs/results/*
+outputs/figures/*
+!outputs/*/.gitkeep
