@@ -54,7 +54,7 @@ agent can never do anything unsafe.
 The project also includes a **live simulation** where the traffic can be changed while it runs: more or fewer cars,
 cars added on a chosen road, a priority for one light, one or two lanes, and a restart button.
 
-> Final project for the *Introduction to Reinforcement Learning* course.
+
 
 ---
 
@@ -95,8 +95,6 @@ decision. The right side shows the status, the **average green time of each ligh
 <p align="center"><i>A scripted tour: pressure 2x, +10 cars on road W, priority for the N/S lights, a second lane,
 then pressure 0 (no new cars) until the streets are empty and the green light stays green.</i></p>
 
-> The GIFs are drawn from real SUMO data (vehicle positions, signal states and events) by `make_media.py`.
-> They are a top-down redraw of the simulation, not a screen recording of the SUMO window.
 
 ---
 
