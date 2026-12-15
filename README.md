@@ -1,4 +1,3 @@
-# Smart Traffic Light Control with Reinforcement Learning (SUMO)
 <h1 align="center">Smart Traffic Light Control with Reinforcement Learning</h1>
 
 <p align="center">
