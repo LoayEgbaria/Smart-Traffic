@@ -1,15 +1,19 @@
-"""Live simulation: SUMO-GUI shows the real vehicles and traffic lights, and a dashboard
+"""
+loay egbaria
+
+
+Live simulation: SUMO-GUI shows the real vehicles and traffic lights, and a dashboard
 narrates what happens (cars stop -> decision -> light turns green -> cars pass).
 
-    python visualize.py --controller dqn                    # trained agent
+    python visualize.py --controller dqn # trained agent
     python visualize.py --controller fixed --scenario rush
-    python visualize.py --controller dqn --fast             # no artificial delays
+    python visualize.py --controller dqn --fast     # no artificial delays
     python visualize.py --controller dqn --demand-scale 1.5 --vph N=600 E=200
     python visualize.py --controller dqn --tag priority     # agent trained with street priorities
-    python visualize.py --controller dqn --no-gui           # headless, saves the dashboard as a PNG
+    python visualize.py --controller dqn --no-gui    # headless, saves the dashboard as a PNG
 
 Live controls in the dashboard window: the "Pressure" slider scales the traffic, and the
-"+5 / +20 cars" buttons insert cars on a road.
+"+1 cars" buttons insert cars on a road.
 Vehicle colours in SUMO-GUI:  red = stopped, orange = slow/starting, green = moving,
 blue = already passed the junction (use --natural-colors for realistic car colours).
 """
@@ -21,7 +25,7 @@ import config
 from agents.baselines import ActuatedController, FixedTimeController, MaxPressureController
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--controller", default="dqn", choices=["dqn", "ppo", "fixed", "actuated", "pressure"])
+parser.add_argument("--controller", default="dqn", choices=["dqn", "ppo", "qlearning", "sarsa", "fixed", "actuated", "pressure"])
 parser.add_argument("--model", default=None, help="path to a trained .zip (default: <models>/<algo>_seed0.zip)")
 parser.add_argument("--scenario", default="rush", choices=list(config.SCENARIOS))
 parser.add_argument("--seed", type=int, default=7)
@@ -29,7 +33,7 @@ parser.add_argument("--speed", type=float, default=3.0,
                     help="simulated seconds per real second (0 = as fast as possible)")
 parser.add_argument("--pause", type=float, default=0.8, help="real seconds to freeze on decisions / green starts")
 parser.add_argument("--fast", action="store_true", help="no delays at all (speed 0, pause 0)")
-parser.add_argument("--lanes", type=int, default=1, choices=[1, 2], help="lanes per road at start (button changes it live)")
+parser.add_argument("--priority", type=float, default=None, help="street priority: -1 = side street, 0 = equal, +1 = highway (default {})".format(config.DEFAULT_PRIORITY))
 parser.add_argument("--duration", type=int, default=None, help="episode length in simulated seconds (default 1800)")
 parser.add_argument("--test-restart-at", type=int, default=None, help=argparse.SUPPRESS)
 parser.add_argument("--demand-scale", type=float, default=1.0, help="traffic pressure: 1 = normal, 2 = double")
@@ -58,6 +62,13 @@ _PALETTE = [(200, 40, 40), (40, 90, 200), (30, 30, 30), (230, 230, 230), (120, 1
 
 
 def load_controller():
+    if args.controller in ("qlearning", "sarsa"):
+        from agents.tabular import NAMES, TabularAgent
+        path = args.model or str(config.MODELS / f"{args.controller}_seed0.npz")
+        try:
+            return TabularAgent.load(path), NAMES[args.controller]
+        except FileNotFoundError:
+            sys.exit(f"No trained model at {path}. Run `python train.py --algo {args.controller}` first.")
     if args.controller in ("dqn", "ppo"):
         from stable_baselines3 import DQN, PPO
         path = args.model or str(config.MODELS / f"{args.controller}_seed0.zip")
@@ -94,11 +105,24 @@ def colour_vehicles(env, painted):
         veh.setColor(vid, colour)
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+#########################################################################3
 def main():
     controller, name = load_controller()
     use_gui = not args.no_gui
     env = SumoTrafficEnv(scenario=args.scenario, use_gui=use_gui, demand_scale=args.demand_scale,
-                         lanes=args.lanes)
+                         priority_level=args.priority)
     every = args.dash_every or (10 if args.fast else 2)
     dash = None if args.no_dashboard else LiveDashboard(f"{name} controller | {args.scenario} traffic",
                                                        every=every, show=use_gui)
@@ -112,7 +136,7 @@ def main():
         if dash:
             dash(e)
         if args.test_restart_at is not None and e.time == args.test_restart_at and dash:
-            dash.restart_requested = True               # simulates pressing the RESTART button
+            dash.restart_requested = True # simulates pressing the RESTART button
 
     def on_event(ev):
         print(f"t={ev['t']:4d}s  [{ev['kind']:8s}] {ev['text']}", flush=True)
@@ -169,13 +193,24 @@ def main():
             obs = start_episode()
     except KeyboardInterrupt:
         print("Stopped by user.")
-    except Exception as exc:            # e.g. the SUMO window or the dashboard was closed
+    except Exception as exc: # like if the SUMO window or the dashboard was closed
         text = str(exc).lower()
         if not any(w in text for w in ("connection", "closed", "invalid command", "figure")):
             raise
         print("A window was closed.")
     finally:
         env.close()
+
+
+
+
+
+
+
+
+
+
+
 
 
 if __name__ == "__main__":

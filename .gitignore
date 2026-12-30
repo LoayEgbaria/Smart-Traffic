@@ -1,4 +1,5 @@
 .venv/
+venv/
 __pycache__/
 *.pyc
 sumo_files/_routes_*.rou.xml
