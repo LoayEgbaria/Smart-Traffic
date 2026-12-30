@@ -9,5 +9,6 @@ outputs/logs/*
 outputs/results/*
 outputs/figures/*
 !outputs/*/.gitkeep
+RUN_ON_CMD.txt
 
 
