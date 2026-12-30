@@ -2,7 +2,8 @@
 
 Left: stopped cars per approach and the signal colours over time (with decision markers).
 Right: status (including the average green time of each light), a narrated event log, and the
-LIVE CONTROLS: traffic pressure, add cars, priority lights, restart, 1/2 lanes.
+LIVE CONTROLS: traffic pressure slider, "+1 car" button per road, street-priority slider
+(side street <- equal -> highway) and restart.
 """
 import textwrap
 
@@ -14,11 +15,12 @@ import config
 LINE_COLORS = {"N": "#1f77b4", "S": "#17becf", "W": "#ff7f0e", "E": "#d62728"}
 EVENT_COLORS = {"decision": "#0b3d91", "yellow": "#c98a00", "all_red": "#b00020",
                 "green": "#1b8a3a", "passed": "#00797a", "end": "#333333",
-                "inject": "#7a3db8", "pressure": "#7a3db8", "priority": "#b5179e", "lanes": "#7a3db8"}
-# colour of the NS / EW signal for each controller label
-_SIGNAL = {"NS_G": ("#2e9e4f", "#d93025"), "NS_Y": ("#f5c400", "#d93025"),
-           "EW_G": ("#d93025", "#2e9e4f"), "EW_Y": ("#d93025", "#f5c400"),
+                "inject": "#7a3db8", "pressure": "#7a3db8", "priority": "#b5179e"}
+# colour of the (side street, highway) signal for each controller label
+_SIGNAL = {"SIDE_G": ("#2e9e4f", "#d93025"), "SIDE_Y": ("#f5c400", "#d93025"),
+           "HWY_G": ("#d93025", "#2e9e4f"), "HWY_Y": ("#d93025", "#f5c400"),
            "ALL_RED": ("#d93025", "#d93025")}
+_ROLE = {"N": "side", "S": "side", "W": "highway", "E": "highway"}
 _BTN, _BTN_ON = "0.85", "#8fd0ff"
 
 
@@ -29,6 +31,7 @@ class LiveDashboard:
         self.env = None
         self.restart_requested = False
         self._last_logged_scale = 1.0
+        self._prio_logged = config.DEFAULT_PRIORITY
         if show:
             plt.ion()
         self.fig = plt.figure(figsize=(14.5, 8))
@@ -57,23 +60,25 @@ class LiveDashboard:
     def _add_controls(self):
         pos = self.ax_t.get_position()
         x0, w, step = pos.x0, pos.width, 0.044
-        self.ax_t.set_position([x0, 0.385, w, pos.y1 - 0.385])
-        self.fig.text(x0, 0.365, "LIVE CONTROLS", fontsize=10, fontweight="bold", va="center")
+        self.ax_t.set_position([x0, 0.33, w, pos.y1 - 0.33])
+        self.fig.text(x0, 0.31, "LIVE CONTROLS", fontsize=10, fontweight="bold", va="center")
         y = 0.012
-        self.btn_restart, self.btn_lanes = self._row(
-            y, 2, ["RESTART everything", "Lanes: 1  (click for 2)"],
-            [self._on_restart, self._on_lanes], x0, w)
+        self.btn_restart, self.btn_equal, self.btn_hwy = self._row(
+            y, 3, ["RESTART everything", "Equal priority", "Highway priority"],
+            [self._on_restart, lambda e: self.prio_slider.set_val(0.0),
+             lambda e: self.prio_slider.set_val(config.DEFAULT_PRIORITY)], x0, w)
         y += step
-        self.btn_prio = self._row(
-            y, 3, ["Priority N/S lights", "Priority W/E lights", "No priority"],
-            [lambda e: self._on_priority("NS"), lambda e: self._on_priority("EW"),
-             lambda e: self._on_priority(None)], x0, w)
-        self.btn_add = []
-        for n in (10, 5, 1):                       # rows from bottom to top: +10, +5, +1
-            y += step
-            self.btn_add += self._row(
-                y, 4, [f"+{n} car{'s' if n > 1 else ''} {a}" for a in config.APPROACHES],
-                [lambda e, a=a, n=n: self._on_add(a, n) for a in config.APPROACHES], x0, w)
+        self.prio_slider = Slider(self.fig.add_axes([x0 + 0.18 * w, y + 0.004, 0.7 * w, 0.028]),
+                                  "Priority", -1.0, 1.0, valinit=config.DEFAULT_PRIORITY, valstep=0.05)
+        self.prio_slider.valtext.set_text("")
+        self.prio_slider.on_changed(self._on_priority)
+        self.fig.text(x0 + 0.18 * w, y + 0.036, "side street", fontsize=7.5, ha="left", va="bottom")
+        self.fig.text(x0 + 0.53 * w, y + 0.036, "EQUAL", fontsize=7.5, ha="center", va="bottom")
+        self.fig.text(x0 + 0.88 * w, y + 0.036, "highway", fontsize=7.5, ha="right", va="bottom")
+        y += step + 0.01
+        self.btn_add = self._row(
+            y, 4, [f"+1 car  {a}  ({_ROLE[a]})" for a in config.APPROACHES],
+            [lambda e, a=a: self._on_add(a, 1) for a in config.APPROACHES], x0, w)
         y += step
         self.btn_pressure = self._row(
             y, 4, ["Pressure -", "Pressure +", "Pressure 0 (no cars)", "Pressure normal"],
@@ -92,16 +97,15 @@ class LiveDashboard:
         self.slider.eventson = False                 # show the value without triggering the callback
         self.slider.set_val(env.demand_scale)
         self.slider.eventson = True
-        self._refresh_controls()
+        self.prio_slider.eventson = False
+        self.prio_slider.set_val(env.priority_level)
+        self.prio_slider.valtext.set_text("")
+        self.prio_slider.eventson = True
+        self._prio_logged = env.priority_level
 
     def _refresh_controls(self):
-        env = self.env
-        if env is None:
-            return
-        self.btn_lanes.label.set_text(f"Lanes: {env.lanes}  (click for {3 - env.lanes})")
-        for btn, stage in zip(self.btn_prio[:2], ("NS", "EW")):
-            btn.ax.set_facecolor(_BTN_ON if env.priority == stage else _BTN)
-        self.btn_prio[2].ax.set_facecolor(_BTN_ON if env.priority is None else _BTN)
+        """Nothing to refresh: the sliders always show the value the user chose."""
+        return
 
     def _live(self):
         return self.env is not None and self.env.running
@@ -120,15 +124,13 @@ class LiveDashboard:
         if self._live():
             self.env.add_vehicles(approach, n)
 
-    def _on_priority(self, stage):
+    def _on_priority(self, value):
         if self._live():
-            self.env.set_priority(stage)
-            self._refresh_controls()
-
-    def _on_lanes(self, _event):
-        if self._live():
-            self.env.set_lanes(3 - self.env.lanes)
-            self._refresh_controls()
+            self.prio_slider.valtext.set_text("")
+            changed = abs(value - self._prio_logged) >= 0.1 or value == 0
+            if changed:
+                self._prio_logged = value
+            self.env.set_priority_level(value, log=changed)
 
     def _on_restart(self, _event):
         self.restart_requested = True
@@ -141,8 +143,9 @@ class LiveDashboard:
     @staticmethod
     def _green_line(env, stage):
         avg = env.avg_green(stage)
+        name = config.STAGE_NAMES[stage]
         now = f", now {env.green_counted}s" if env.signal.stage == stage and env.signal.mode == "green" else ""
-        return f"{stage}: {'-' if avg is None else f'{avg:.1f}s'} avg ({env.green_n[stage]} greens{now})"
+        return f"{name}: {'-' if avg is None else f'{avg:.1f}s'} avg ({env.green_n[stage]} greens{now})"
 
     def draw(self, env):
         hist = env.history
@@ -154,12 +157,12 @@ class LiveDashboard:
         ax = self.ax_q
         ax.clear()
         for i, a in enumerate(config.APPROACHES):
-            ax.plot(ts, [h[1 + i] for h in rows], lw=2, color=LINE_COLORS[a], label=a)
+            ax.plot(ts, [h[1 + i] for h in rows], lw=2, color=LINE_COLORS[a], label=f"{a} ({_ROLE[a]})")
         for ev in env.events:
             if ev["kind"] == "decision" and ev["t"] >= lo:
                 ax.axvline(ev["t"], color="#0b3d91", ls="--", lw=1.4)
-                ax.text(ev["t"], 0.98, " decision", transform=ax.get_xaxis_transform(),
-                        color="#0b3d91", fontsize=8, va="top", rotation=90)
+                ax.text(ev["t"], 0.02, " decision", transform=ax.get_xaxis_transform(),
+                        color="#0b3d91", fontsize=8, va="bottom", rotation=90)
         ax.set_xlim(lo, max(lo + self.window, t_now + 5))
         ax.set_ylim(0, max(10, max([max(h[1:5]) for h in rows] + [0]) + 3))
         ax.set_ylabel("stopped cars")
@@ -170,8 +173,8 @@ class LiveDashboard:
 
         ax = self.ax_s
         ax.clear()
-        for j in range(2):                                   # NS row, EW row
-            y = 1 - j
+        for j in (1, 0):                                     # highway row on top, side-street row below
+            y = j
             start, cur = None, None
             for h in rows + [(t_now + 1, 0, 0, 0, 0, "END")]:
                 label = h[5]
@@ -180,8 +183,8 @@ class LiveDashboard:
                         ax.broken_barh([(start, h[0] - start)], (y - 0.4, 0.8),
                                        facecolors=_SIGNAL[cur][j], edgecolor="none")
                     start, cur = h[0], label
-        ax.set_yticks([1, 0])
-        ax.set_yticklabels(["North/South\nsignal", "West/East\nsignal"])
+        ax.set_yticks([0, 1])
+        ax.set_yticklabels(["Side street\nsignal (N/S)", "Highway\nsignal (W/E)"])
         ax.set_ylim(-0.6, 1.6)
         ax.set_xlabel("simulation time (s)")
         for ev in env.events:
@@ -195,9 +198,9 @@ class LiveDashboard:
         state = "EMPTY streets" if env.empty else "traffic"
         head = (f"time {env.time:4d}s / {config.EPISODE_SECONDS}s   signal: {env.signal.label()}   ({state})\n"
                 f"stopped cars  {stopped}      passed so far: {env.crossed}\n"
-                f"lanes: {env.lanes}   pressure: {env.demand_scale:.2f}x   priority: {env.priority or 'none'}\n"
+                f"pressure: {env.demand_scale:.2f}x   {env._priority_text()}\n"
                 f"AVERAGE GREEN TIME (empty-street time not counted)\n"
-                f"  {self._green_line(env, 'NS')}\n  {self._green_line(env, 'EW')}")
+                f"  {self._green_line(env, 'HWY')}\n  {self._green_line(env, 'SIDE')}")
         ax.text(0, 1, head, va="top", family="monospace", fontsize=8.6, fontweight="bold")
         ax.text(0, 0.69, "SUMO colours: red = stopped, orange = slow/starting,\n"
                          "green = moving, blue = passed the junction",

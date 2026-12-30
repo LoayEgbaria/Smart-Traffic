@@ -1,10 +1,21 @@
-"""Builds the SUMO road network: one 4-way intersection with a traffic light.
+"""Builds the SUMO road network: a main street (highway) crossing a side street.
 
-Geometry: junction "C" in the centre; roads N2C, S2C, W2C, E2C come in and
-C2N, C2S, C2W, C2E go out; right-hand traffic.
-Every road has TWO lanes. Lane 0 (right lane) allows right, straight and left turns, so with
-lane 1 closed the road behaves like a normal one-lane road. Lane 1 (left lane) allows straight
-and left. The environment opens / closes lane 1 live (1 lane <-> 2 lanes).
+        N (side street)
+        |
+  W ----+---- E      Highway = West/East, side street = North/South.  Right-hand traffic.
+        |
+        S
+
+HIGHWAY (W, E) - 2 straight lanes in each direction. In the last ~100 m before the stop line a
+   THIRD lane opens on the right: it is RIGHT-TURN ONLY. There is NO left turn from the highway.
+   Lane 0 (right-most) = right turn, lanes 1 and 2 = straight.
+SIDE STREET (N, S) - 1 lane in each direction. In the last ~90 m a SECOND lane opens on the right:
+   RIGHT-TURN ONLY (it merges onto the highway). Lane 0 = right turn, lane 1 = straight only.
+   There is NO left turn anywhere: both streets only go straight or turn right.
+
+Every approach is built from two edges: "<A>F" (the long "far" part, before the extra lane) and
+"<A>2C" (the short "pocket" part with the extra lane, ending at the traffic light of junction C).
+Leaving roads are "C2<A>".
 """
 import shutil
 import subprocess
@@ -22,7 +33,7 @@ def _binary(name):
 
 
 def net_file():
-    return config.SUMO_DIR / "intersection_2lane.net.xml"
+    return config.SUMO_DIR / "intersection_highway.net.xml"
 
 
 def build_network(force=False):
@@ -31,28 +42,52 @@ def build_network(force=False):
     if out.exists() and not force:
         return out
     config.SUMO_DIR.mkdir(parents=True, exist_ok=True)
-    L = config.EDGE_LENGTH
-    pos = {"N": (0, L), "S": (0, -L), "W": (-L, 0), "E": (L, 0)}
+    J = config.JUNCTION_ID
 
-    nodes = ['<nodes>',
-             f'  <node id="{config.JUNCTION_ID}" x="0" y="0" type="traffic_light"/>']
-    nodes += [f'  <node id="{a}" x="{x}" y="{y}" type="dead_end"/>' for a, (x, y) in pos.items()]
+    def dist(a, which):
+        st = config.stage_of(a)
+        return config.POCKET_LENGTH[st] + (config.FAR_LENGTH[st] if which == "outer" else 0.0)
+
+    def xy(a, which):
+        d = dist(a, which)
+        return {"N": (0, d), "S": (0, -d), "W": (-d, 0), "E": (d, 0)}[a]
+
+    nodes = ['<nodes>', f'  <node id="{J}" x="0" y="0" type="traffic_light"/>']
+    for a in config.APPROACHES:
+        x, y = xy(a, "outer")
+        nodes.append(f'  <node id="{a}" x="{x}" y="{y}" type="dead_end"/>')
+        x, y = xy(a, "pocket")
+        nodes.append(f'  <node id="{a}p" x="{x}" y="{y}" type="priority"/>')
     nodes.append('</nodes>')
 
     edges = ['<edges>']
     for a in config.APPROACHES:
-        edges.append(f'  <edge id="{a}2C" from="{a}" to="{config.JUNCTION_ID}" numLanes="2" '
-                     f'speed="{config.SPEED_LIMIT}"/>')
-        edges.append(f'  <edge id="C2{a}" from="{config.JUNCTION_ID}" to="{a}" numLanes="2" '
-                     f'speed="{config.SPEED_LIMIT}"/>')
+        st = config.stage_of(a)
+        n_in, speed = config.LANES_IN[st], config.SPEED[st]
+        edges.append(f'  <edge id="{a}F" from="{a}" to="{a}p" numLanes="{n_in}" speed="{speed}"/>')
+        edges.append(f'  <edge id="{a}2C" from="{a}p" to="{J}" numLanes="{n_in + 1}" speed="{speed}"/>')
+        edges.append(f'  <edge id="C2{a}" from="{J}" to="{a}" numLanes="{config.LANES_OUT[st]}" speed="{speed}"/>')
     edges.append('</edges>')
 
     cons = ['<connections>']
     for a, moves in movement_table().items():
+        st = config.stage_of(a)
+        # far part -> pocket part (the extra lane opens on the right, lane 0)
+        if st == "HWY":                      # far lanes 0,1 -> pocket lanes 0..2
+            for fl, tl in ((0, 0), (0, 1), (1, 1), (1, 2)):
+                cons.append(f'  <connection from="{a}F" to="{a}2C" fromLane="{fl}" toLane="{tl}"/>')
+        else:                                # far lane 0 -> pocket lanes 0,1
+            for tl in (0, 1):
+                cons.append(f'  <connection from="{a}F" to="{a}2C" fromLane="0" toLane="{tl}"/>')
         for move, dest in moves.items():
-            cons.append(f'  <connection from="{a}2C" to="C2{dest}" fromLane="0" toLane="0"/>')
-            if move in ("straight", "left"):
-                cons.append(f'  <connection from="{a}2C" to="C2{dest}" fromLane="1" toLane="1"/>')
+            dst_st = config.stage_of(dest)
+            if move == "right":              # right-turn lane (lane 0) -> outer lane of the new road
+                cons.append(f'  <connection from="{a}2C" to="C2{dest}" fromLane="0" toLane="0"/>')
+            elif move == "straight" and st == "HWY":   # two straight lanes -> two lanes
+                cons.append(f'  <connection from="{a}2C" to="C2{dest}" fromLane="1" toLane="0"/>')
+                cons.append(f'  <connection from="{a}2C" to="C2{dest}" fromLane="2" toLane="1"/>')
+            else:                            # side street straight: lane 1
+                cons.append(f'  <connection from="{a}2C" to="C2{dest}" fromLane="1" toLane="0"/>')
     cons.append('</connections>')
 
     d = config.SUMO_DIR

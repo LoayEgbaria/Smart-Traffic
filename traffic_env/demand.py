@@ -9,12 +9,13 @@ import numpy as np
 
 import config
 
-# destination of each movement, per approach (right-hand traffic)
+# destination of each movement, per approach (right-hand traffic).
+# Highway (W, E): NO left turn.  Side street (N, S): NO left either - straight and right only.
 _MOVES = {
-    "N": {"left": "E", "straight": "S", "right": "W"},
-    "S": {"left": "W", "straight": "N", "right": "E"},
-    "W": {"left": "N", "straight": "E", "right": "S"},
-    "E": {"left": "S", "straight": "W", "right": "N"},
+    "N": {"straight": "S", "right": "W"},
+    "S": {"straight": "N", "right": "E"},
+    "W": {"straight": "E", "right": "S"},
+    "E": {"straight": "W", "right": "N"},
 }
 
 _VTYPES = """<routes>
@@ -32,9 +33,10 @@ def pick_vtype(rng):
     return str(rng.choice(names, p=p / p.sum()))
 
 
-def pick_move(rng):
-    names = list(config.TURN_SHARE)
-    p = np.array([config.TURN_SHARE[n] for n in names], dtype=float)
+def pick_move(rng, approach):
+    share = config.TURN_SHARE[approach]
+    names = list(share)
+    p = np.array([share[n] for n in names], dtype=float)
     return str(rng.choice(names, p=p / p.sum()))
 
 
@@ -59,16 +61,16 @@ def generate_arrivals(rng, multipliers):
                 t += rng.exponential(1.0 / rate)                           # Poisson process
                 if t >= min(end, config.EPISODE_SECONDS):
                     break
-                arrivals.append((t, a, pick_move(rng), pick_vtype(rng)))
+                arrivals.append((t, a, pick_move(rng, a), pick_vtype(rng)))
     arrivals.sort(key=lambda x: x[0])
     return arrivals
 
 
 def write_routes(path):
-    """Write the SUMO route file: vehicle types and the 12 routes (no vehicles)."""
+    """Write the SUMO route file: vehicle types and the 8 routes (no vehicles)."""
     lines = [_VTYPES]
     for a in config.APPROACHES:
         for move, dest in _MOVES[a].items():
-            lines.append(f'  <route id="{a}_{move}" edges="{a}2C C2{dest}"/>')
+            lines.append(f'  <route id="{a}_{move}" edges="{a}F {a}2C C2{dest}"/>')
     lines.append("</routes>")
     path.write_text("\n".join(lines), encoding="utf-8")

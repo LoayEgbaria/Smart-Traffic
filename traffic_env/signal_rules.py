@@ -1,9 +1,17 @@
-"""Real-world traffic-light logic for the 4-way junction.
+"""Real-world traffic-light logic for the highway / side-street junction.
 
-Two stages (like most real intersections): NS (North+South) and EW (West+East).
-A change of stage ALWAYS goes through   green -> yellow -> all-red -> green.
-Left turns are *permissive* ('g': they yield to oncoming traffic), straight and
-right turns have protected priority ('G').
+Two conflict-free stages (like most real signalised junctions):
+    HWY  : highway W + E   - straight lanes and the right-turn lane are green together
+                              (there is no left turn, so nothing conflicts)
+    SIDE : side street N + S - straight lane and the right-turn lane
+A change of stage ALWAYS goes through   green -> yellow (4 s) -> all-red (2 s) -> green.
+
+Legal rules modelled (as in real traffic codes):
+    * the two streets never have green at the same time (no crossing conflicts);
+    * a minimum green and a maximum green; amber and an all-red clearance interval;
+    * there are NO left turns at all (neither on the highway nor on the side street), so every
+      movement of a stage is conflict-free: no permissive 'g' signals are needed;
+    * RIGHT turns follow their own lane's signal: no right turn on red;
 """
 import config
 
@@ -11,11 +19,11 @@ import config
 _LEFT = {("N", "E"), ("S", "W"), ("W", "N"), ("E", "S")}
 _RIGHT = {("N", "W"), ("S", "E"), ("W", "S"), ("E", "N")}
 
-STAGE_APPROACHES = {"NS": ("N", "S"), "EW": ("W", "E")}
+STAGE_APPROACHES = {"SIDE": config.SIDE, "HWY": config.HIGHWAY}
 
 
 def other(stage):
-    return "EW" if stage == "NS" else "NS"
+    return "HWY" if stage == "SIDE" else "SIDE"
 
 
 class SignalController:
@@ -36,7 +44,7 @@ class SignalController:
             else:
                 move = "straight"
             self.link_move.append((a, move))
-        self.stage = "NS"
+        self.stage = "SIDE"
         self.mode = "green"                       # green | yellow | all_red
         self.green_elapsed = 0
 

@@ -1,7 +1,11 @@
 <nodes>
   <node id="C" x="0" y="0" type="traffic_light"/>
-  <node id="N" x="0" y="250.0" type="dead_end"/>
-  <node id="S" x="0" y="-250.0" type="dead_end"/>
-  <node id="W" x="-250.0" y="0" type="dead_end"/>
-  <node id="E" x="250.0" y="0" type="dead_end"/>
+  <node id="N" x="0" y="240.0" type="dead_end"/>
+  <node id="Np" x="0" y="90.0" type="priority"/>
+  <node id="S" x="0" y="-240.0" type="dead_end"/>
+  <node id="Sp" x="0" y="-90.0" type="priority"/>
+  <node id="W" x="-320.0" y="0" type="dead_end"/>
+  <node id="Wp" x="-100.0" y="0" type="priority"/>
+  <node id="E" x="320.0" y="0" type="dead_end"/>
+  <node id="Ep" x="100.0" y="0" type="priority"/>
 </nodes>
