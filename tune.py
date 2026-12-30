@@ -1,4 +1,7 @@
-"""Hyper-parameter search with Optuna.
+"""
+loay egb
+
+Hyper-parameter search with Optuna.
 
     python tune.py --algo ppo --trials 12
     python tune.py --algo dqn --trials 12 --timesteps 30000
@@ -15,7 +18,7 @@ from evaluate import run_episode
 from train import train_one
 
 p = argparse.ArgumentParser()
-p.add_argument("--algo", default="ppo", choices=["dqn", "ppo"])
+p.add_argument("--algo", default="ppo", choices=["dqn", "ppo", "qlearning", "sarsa"])
 p.add_argument("--trials", type=int, default=12)
 p.add_argument("--timesteps", type=int, default=30_000)
 p.add_argument("--tag", default=None)
@@ -26,7 +29,14 @@ config.apply_cli(args.tag, args.weights)
 TUNE_SEEDS = [config.EVAL_SEED_OFFSET + 5000 + i for i in range(4)]   # never used for final evaluation
 
 
+
+###########################################
 def suggest(trial):
+    if args.algo in ("qlearning", "sarsa"):
+        return dict(alpha=trial.suggest_float("alpha", 0.02, 0.5, log=True),
+                    gamma=trial.suggest_float("gamma", 0.9, 0.999),
+                    eps_start=1.0, eps_end=trial.suggest_float("eps_end", 0.01, 0.15),
+                    eps_fraction=trial.suggest_float("eps_fraction", 0.1, 0.6))
     if args.algo == "ppo":
         return dict(learning_rate=trial.suggest_float("learning_rate", 1e-4, 2e-3, log=True),
                     gamma=trial.suggest_float("gamma", 0.9, 0.999),
