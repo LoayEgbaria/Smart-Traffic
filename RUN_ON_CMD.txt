@@ -1,0 +1,100 @@
+# Orders to run the PROJECT :
+
+# part 1 :
+# First time only, create the environment :
+
+# OPEN A NEW TERMINAL ON VSCODE AND WRITE THIS FROM 1 - 3 (copy and paste them):
+
+# 1.
+# py -3.12 -m venv venv
+
+# 2.
+# venv\Scripts\python.exe -m pip install --upgrade pip
+
+# 3.
+# venv\Scripts\python.exe -m pip install -r requirements.txt
+
+# 4.
+# venv\Scripts\activate.bat
+
+# (You should see (venv) at the start of the line)
+
+
+# 5. Run the live simulation
+
+
+# python visualize.py --controller dqn
+
+
+
+# (This takes a few minutes)
+
+# -----------------------------------------------------------------------------------------
+
+# PART 2 :
+# Every time after the venv file exist (after part 1 is done), only do this :
+
+# 1.
+
+# venv\Scripts\activate.bat
+
+# (You should see (venv) at the start of the line)
+
+
+# 2. Run the live simulation
+
+
+# python visualize.py --controller dqn
+
+
+
+# (Opens the SUMO window and the dashboard, the dashboard has the pressure slider, the +1 car buttons, the priority slider and restart)
+
+
+
+
+
+
+
+
+
+
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Other useful runs (NOT NESSENARY, only if desired):-
+# 
+# 
+# python visualize.py --controller dqn --fast
+# python visualize.py --controller actuated --scenario rush
+# python visualize.py --controller dqn --priority 0
+# python run_simulation.py --controller dqn
+# python evaluate.py
+# 
+# 
+# --fast removes the delays.
+# --priority 0 starts with equal priority. The range is -1 (side street) to +1 (highway).
+# run_simulation.py prints a text timeline only, with no windows.
+# evaluate.py compares all the controllers and creates the tables and figures.
+# 
+# 
+# 
+# 
+# ------------------------------------------------------------------------
+# 
+# 
+# Train :
+# 
+# 
+# python train.py
+# 
+# This takes about 35 minutes. You can train only the quick tabular agents with python train.py --algo qlearning sarsa. After that, --controller qlearning or --controller sarsa works.
+# 
+# 
+# 
+# ---------------------------------------------------------------------------------
+# If something fails
+# 
+# numpy._core.numeric error: the packages come from the wrong Python. Run it from inside the venv, with numpy>=2.0 as in the new requirements.txt.
+# (venv) is shown but it still fails: the venv was moved or copied. Delete it and create a new one inside this folder.
+# visualize.py not found: your terminal is in the wrong folder. Use cd to go into the folder that contains visualize.py.
