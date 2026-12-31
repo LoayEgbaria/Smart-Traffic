@@ -410,6 +410,8 @@ cd path\to\smart_traffic_rl
 venv\Scripts\activate.bat
 python visualize.py --controller dqn
 ```
+if "cd path\to\smart_traffic_rl" : did not work correctly, its ok you can continue to the next command to run the project.
+
 Without activating: `venv\Scripts\python.exe visualize.py --controller dqn`.
 In VS Code: *Ctrl+Shift+P > Python: Select Interpreter > venv*, then open a terminal.
 
