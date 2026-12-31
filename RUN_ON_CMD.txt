@@ -5,14 +5,18 @@
 
 # OPEN A NEW TERMINAL ON VSCODE AND WRITE THIS FROM 1 - 3 (copy and paste them):
 
+
 # 1.
 # py -3.12 -m venv venv
+
 
 # 2.
 # venv\Scripts\python.exe -m pip install --upgrade pip
 
+
 # 3.
 # venv\Scripts\python.exe -m pip install -r requirements.txt
+
 
 # 4.
 # venv\Scripts\activate.bat
